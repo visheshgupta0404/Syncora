@@ -2724,3 +2724,15 @@ button:hover:not(:disabled) {
 .account-compact .account-menu-content > .account-privacy { display: block; padding: 0 10px 10px; }
 .account-compact .account-menu-sync { margin: 0; padding: 0 10px 10px; font-size: 11px; }
 @media (max-width: 480px) { .header-actions .install-actions { max-width: 130px; } }
+
+.room-entry-error { margin: 16px 0; padding: 14px; border: 1px solid #b6906555; border-radius: 10px; background: #30271f66; }
+.room-entry-error p { margin: 0 0 12px; color: #e5d7c5; font-size: 13px; line-height: 1.6; }
+.room-entry-error > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.room-entry-error button { min-height: 44px; font-size: 12px; }
+.room-people { position: relative; }
+.room-people > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; list-style: none; }
+.room-people > summary::after { content: "⌄"; }
+.room-people ul { position: absolute; top: 100%; left: 0; z-index: 8; width: min(300px, 75vw); padding: 8px 12px; margin: 0; list-style: none; border: 1px solid #414b63; border-radius: 10px; background: #1b2130; box-shadow: 0 12px 24px #0005; }
+.room-people li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.room-people li > span { min-width: 0; overflow-wrap: anywhere; }
+.room-people li > small { color: #b6c9c4; white-space: nowrap; }

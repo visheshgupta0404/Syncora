@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { db, measureClock, readRoom, rpc, signIn } from "../lib/backend";
-import { initialState, reduce } from "../lib/model";
+import { initialState, reduce, parseInvite } from "../lib/model";
 import { readSaved, save } from "../lib/storage";
 import { cleanRooms, rememberRoom } from "../lib/library";
 import { normalizeRoom, normalizeRoomState } from "../lib/roomState";
+import { roomEntryError, roomPeople } from "../lib/roomExperience";
 
-export function useRoom(notify, account) {
+export function useRoom(notify, account, name) {
   const [recentRooms, setRecentRooms] = useState(() =>
     cleanRooms(readSaved("recentRooms")),
   );
   const [userId, setUserId] = useState(null);
+  const [entryError, setEntryError] = useState(null);
+  const [presenceState, setPresenceState] = useState({});
+  const presenceChannel = useRef(null);
+  const currentName = useRef(name);
+  currentName.current = name;
   function storeRooms(next) {
     if (!save("recentRooms", next))
       notice.current("Room history could not be saved on this device.");
@@ -71,16 +77,18 @@ export function useRoom(notify, account) {
     ref.current = null;
     setRoom(null);
     setPresence(0);
+    setPresenceState({});
     save("room", null);
     history.replaceState(null, "", location.pathname);
   };
   async function open(invite) {
     setBusy(true);
+    setEntryError(null);
     const generation = ++epoch.current;
     try {
       if (!db)
         throw Error(
-          "Connect a Supabase project to create a shared room. You can explore the local demo now.",
+          "Shared rooms are temporarily unavailable. Please try again later.",
         );
       if (!navigator.onLine)
         throw Error("You are offline. Reconnect before joining.");
@@ -95,10 +103,18 @@ export function useRoom(notify, account) {
       save("room", { id: r.id, code: r.code, ownerId: actor.current.id });
       remember(r);
       setStatus("Connecting…");
+      return true;
     } catch (e) {
-      notice.current(e.message);
+      if (generation !== epoch.current) return false;
+      const problem = roomEntryError(e);
+      setEntryError({ ...problem, invite });
+      if (problem.kind === "unavailable") {
+        if (readSaved("room")?.code === invite) save("room", null);
+        account?.refresh();
+      }
+      return false;
     } finally {
-      setBusy(false);
+      if (generation === epoch.current) setBusy(false);
     }
   }
   function demo() {
@@ -116,52 +132,60 @@ export function useRoom(notify, account) {
     setPresence(1);
   }
   useEffect(() => {
-    let active = true;
-    const restore = async () => {
+    if (!db || !account.signedIn) return;
+    function enter(navigation = false) {
+      const invite = parseInvite(location.href);
       const saved = readSaved("room");
-      if (
-        !db ||
-        !account.signedIn ||
-        !saved?.id ||
-        (location.hash && location.hash !== `#room=${saved.code}`)
-      )
-        return;
-      setBusy(true);
-      const generation = epoch.current;
-      try {
-        const {
-          data: { session },
-        } = await db.auth.getSession();
-        if (!session || session.user.is_anonymous) {
+      if (invite) {
+        if (ref.current && ref.current.code !== invite) reset();
+        open(invite);
+      } else if (location.hash.startsWith("#room=")) {
+        if (ref.current) reset();
+        setEntryError({
+          kind: "unavailable",
+          message:
+            "This invitation is incomplete. Ask your friend to share the full room link.",
+        });
+      } else if (
+        !navigation &&
+        saved?.id &&
+        (!saved.ownerId || saved.ownerId === account.user.id)
+      ) {
+        if (typeof saved.code === "string" && parseInvite(saved.code))
+          open(saved.code);
+        else {
           save("room", null);
-          return;
+          setEntryError({
+            kind: "unavailable",
+            message:
+              "The saved room invitation is incomplete. Open it from Your rooms or ask for a new invitation.",
+          });
         }
-        actor.current = session.user;
-        setUserId(session.user.id);
-        const r = await rpc("open_room", { invite: saved.code });
-        if (active) {
-          history.replaceState(null, "", location.pathname);
-          accept(r, generation);
-          remember(r);
-          setStatus("Reconnecting…");
-        }
-      } catch (e) {
-        if (active) {
-          if (e.code === "PGRST116") save("room", null);
-          else
-            notice.current(
-              "Could not restore the room. Check your connection and use Resume room.",
-            );
-        }
-      } finally {
-        if (active) setBusy(false);
       }
-    };
-    restore();
+    }
+    const invitationChanged = () => enter(true);
+    enter();
+    window.addEventListener("hashchange", invitationChanged);
     return () => {
-      active = false;
+      epoch.current++;
+      window.removeEventListener("hashchange", invitationChanged);
     };
   }, []);
+  useEffect(() => {
+    const channel = presenceChannel.current;
+    if (!channel) return;
+    const timer = setTimeout(() => {
+      channel
+        .track({
+          name:
+            String(name || "You")
+              .trim()
+              .slice(0, 30) || "You",
+        })
+        .catch(() => {});
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [name]);
   useEffect(() => {
     const on = () => setOnline(true),
       off = () => setOnline(false);
@@ -192,9 +216,15 @@ export function useRoom(notify, account) {
         if (e.code === "PGRST116") {
           forget(id);
           reset();
-          notice.current(
-            "This room expired or your seat was released. Create or join a room.",
-          );
+          setEntryError({
+            kind: "unavailable",
+            message:
+              "This room expired or your seat was released. Create a room or ask for a new invitation.",
+          });
+          account?.refresh();
+        } else if (roomEntryError(e).kind === "account") {
+          reset();
+          setEntryError({ ...roomEntryError(e), invite: room.code });
         } else setStatus("Reconnecting…");
       } finally {
         refreshing = false;
@@ -228,14 +258,22 @@ export function useRoom(notify, account) {
         },
       )
       .on("presence", { event: "sync" }, () => {
-        if (active) setPresence(Object.keys(channel.presenceState()).length);
+        if (active) setPresenceState(channel.presenceState());
       })
       .subscribe(async (s) => {
         if (!active) return;
         subscribed = s === "SUBSCRIBED";
         setStatus(subscribed ? "Live room" : "Reconnecting…");
         if (subscribed) {
-          await channel.track({ online_at: new Date().toISOString() });
+          presenceChannel.current = channel;
+          await channel
+            .track({
+              name:
+                String(currentName.current || "You")
+                  .trim()
+                  .slice(0, 30) || "You",
+            })
+            .catch(() => {});
           refresh();
         }
       });
@@ -265,6 +303,8 @@ export function useRoom(notify, account) {
       clearInterval(clockTimer);
       document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("online", visible);
+      if (presenceChannel.current === channel) presenceChannel.current = null;
+      setPresenceState({});
       db.removeChannel(channel);
     };
   }, [room?.id]);
@@ -339,7 +379,20 @@ export function useRoom(notify, account) {
       if (saved?.id) save("room", saved);
     }
   }
+  const people = roomPeople(
+    room?.members || [],
+    online ? presenceState : {},
+    userId,
+    name,
+  );
+  function dismissEntryError() {
+    setEntryError(null);
+    history.replaceState(null, "", location.pathname);
+  }
   return {
+    entryError,
+    dismissEntryError,
+    people,
     recentRooms,
     userId,
     rename,
@@ -350,7 +403,10 @@ export function useRoom(notify, account) {
     status: online ? status : "Offline · reconnect to sync",
     online,
     offset: room?.id === "demo" ? 0 : offset,
-    presence,
+    presence:
+      room?.id === "demo"
+        ? presence
+        : people.filter((person) => person.online).length,
     open,
     demo,
     dispatch,

@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import GifMessage from "./GifMessage.jsx";
-import GifSearch from "./GifSearch.jsx";
+const GifSearch = lazy(() => import("./GifSearch.jsx"));
 import { getGifUrl, getGiphyId } from "../lib/chat-media.js";
 import { getBuiltinGif } from "../lib/reactions.js";
 const EmojiPicker = lazy(() => import("emoji-picker-react"));
@@ -60,7 +60,9 @@ export default function Chat({ messages, name, dispatch, disabled }) {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }
   useEffect(() => {
-    const added = messages.filter((message) => !seen.current.has(message.id)).length;
+    const added = messages.filter(
+      (message) => !seen.current.has(message.id),
+    ).length;
     seen.current = new Set(messages.map((message) => message.id));
     if (follow.current) jumpToLatest();
     else if (added) setUnread((count) => count + added);
@@ -69,20 +71,31 @@ export default function Chat({ messages, name, dispatch, disabled }) {
     // GIFs and images can grow after the message itself arrives.
     if (!list.current || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      if (follow.current) list.current?.scrollTo({ top: list.current.scrollHeight });
+      if (follow.current)
+        list.current?.scrollTo({ top: list.current.scrollHeight });
     });
     observer.observe(list.current);
-    for (const message of list.current.querySelectorAll(".chat-message")) observer.observe(message);
+    for (const message of list.current.querySelectorAll(".chat-message"))
+      observer.observe(message);
     return () => observer.disconnect();
   }, [messages]);
   useEffect(() => {
     const viewport = window.visualViewport;
     let frame;
     const update = () => {
-      const focused = composer.current?.contains(document.activeElement) && matchMedia("(max-width: 700px)").matches;
-      composer.current?.closest(".chat")?.classList.toggle("keyboard-open", Boolean(focused));
+      const focused =
+        composer.current?.contains(document.activeElement) &&
+        matchMedia("(max-width: 700px)").matches;
+      composer.current
+        ?.closest(".chat")
+        ?.classList.toggle("keyboard-open", Boolean(focused));
       if (focused) {
-        composer.current?.closest(".chat")?.style.setProperty("--chat-viewport", `${viewport?.height || innerHeight}px`);
+        composer.current
+          ?.closest(".chat")
+          ?.style.setProperty(
+            "--chat-viewport",
+            `${viewport?.height || innerHeight}px`,
+          );
         composer.current?.scrollIntoView({ block: "nearest" });
       }
     };
@@ -126,7 +139,7 @@ export default function Chat({ messages, name, dispatch, disabled }) {
     });
     if (ok) {
       if (!isGif) {
-        setText((draft) => draft.trim() === content ? "" : draft);
+        setText((draft) => (draft.trim() === content ? "" : draft));
         input.current?.focus({ preventScroll: true });
       }
       setGifLink("");
@@ -201,7 +214,15 @@ export default function Chat({ messages, name, dispatch, disabled }) {
           </div>
         )}
       </div>
-      {unread > 0 && <button className="chat-new-messages" type="button" onClick={jumpToLatest}>{unread} new {unread === 1 ? "message" : "messages"} ↓</button>}
+      {unread > 0 && (
+        <button
+          className="chat-new-messages"
+          type="button"
+          onClick={jumpToLatest}
+        >
+          {unread} new {unread === 1 ? "message" : "messages"} ↓
+        </button>
+      )}
       <form
         onSubmit={send}
         className="chat-composer"
@@ -262,10 +283,12 @@ export default function Chat({ messages, name, dispatch, disabled }) {
             role="group"
             aria-label="Share a GIF"
           >
-            <GifSearch
-              disabled={disabled || pending}
-              onSelect={(url) => sendContent(url, true)}
-            />
+            <Suspense fallback={<p role="status">Loading GIF search…</p>}>
+              <GifSearch
+                disabled={disabled || pending}
+                onSelect={(url) => sendContent(url, true)}
+              />
+            </Suspense>
             <details>
               <summary>Or paste a GIF link</summary>
               <label htmlFor={pickerId + "-gif"}>GIF link</label>
@@ -299,7 +322,8 @@ export default function Chat({ messages, name, dispatch, disabled }) {
                 Send GIF ↑
               </button>
               <small>
-                GIFs load automatically as they come into view. Reduced-motion settings are respected.
+                GIFs load automatically as they come into view. Reduced-motion
+                settings are respected.
               </small>
             </details>
           </div>

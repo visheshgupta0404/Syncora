@@ -1,5 +1,7 @@
 import React, {
   Component,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -13,7 +15,7 @@ import { useRoom } from "./hooks/useRoom";
 import Player from "./components/Player";
 import Queue from "./components/Queue";
 import AddVideos from "./components/AddVideos";
-import Chat from "./components/Chat";
+const Chat = lazy(() => import("./components/Chat"));
 import Install from "./components/Install";
 import MemoryScene from "./components/MemoryScene";
 import QuickReactions from "./components/QuickReactions";
@@ -22,6 +24,7 @@ import HostControls from "./components/HostControls";
 import AccountProvider, { useAccount } from "./components/AccountProvider";
 import AccountPanel from "./components/AccountPanel";
 import { connectionFeedback } from "./lib/roomFeedback";
+import { roomPanel } from "./lib/roomExperience";
 import "./style.css";
 
 class ErrorBoundary extends Component {
@@ -66,7 +69,10 @@ class ErrorBoundary extends Component {
 function App() {
   const account = useAccount();
   const [notice, setNoticeState] = useState(null),
-    [name, setName] = useState(() => readSaved("name", "You"));
+    [name, setName] = useState(() => {
+      const saved = readSaved("name", "You");
+      return typeof saved === "string" ? saved.slice(0, 30) : "You";
+    });
   const setNotice = useCallback(
     (message) => setNoticeState(message ? { message } : null),
     [],
@@ -84,7 +90,7 @@ function App() {
     releaseDialog = useRef(null),
     sidebar = useRef(null),
     watchPanel = useRef(null);
-  const session = useRoom(setNotice, account),
+  const session = useRoom(setNotice, account, name),
     { room, state, busy, status, online, offset, presence, dispatch } = session;
   const demo = room?.id === "demo",
     disabled = !!room && !demo && (!online || busy);
@@ -109,8 +115,15 @@ function App() {
   useEffect(() => {
     releaseDialog.current?.close();
   }, [room?.id]);
+  useEffect(() => {
+    if (room)
+      setTab(
+        roomPanel(readSaved(`panel:${account.user?.id || "local"}:${room.id}`)),
+      );
+  }, [room?.id, account.user?.id]);
   function selectPanel(next) {
     setTab(next);
+    if (room) save(`panel:${account.user?.id || "local"}:${room.id}`, next);
     if (matchMedia("(max-width: 700px)").matches) {
       sidebar.current?.focus({ preventScroll: true });
       sidebar.current?.scrollIntoView({ block: "start" });
@@ -200,6 +213,30 @@ function App() {
               <p>Start something together, or join your people.</p>
             </div>
             <AccountPanel />
+            {session.entryError && (
+              <div className="room-entry-error" role="alert">
+                <p>{session.entryError.message}</p>
+                <div>
+                  {session.entryError.kind === "account" ? (
+                    <button
+                      onClick={() => account.login(session.entryError.invite)}
+                    >
+                      Sign in again
+                    </button>
+                  ) : (
+                    session.entryError.kind !== "unavailable" && (
+                      <button
+                        disabled={busy}
+                        onClick={() => open(session.entryError.invite)}
+                      >
+                        {busy ? "Connecting…" : "Try again"}
+                      </button>
+                    )
+                  )}
+                  <button onClick={session.dismissEntryError}>Dismiss</button>
+                </div>
+              </div>
+            )}
             {account.signedIn && (
               <>
                 <label>
@@ -306,25 +343,24 @@ function App() {
                   >
                     {(name.trim() || "Y").slice(0, 1).toUpperCase()}
                   </span>
-                  <div className="participant-seats" aria-hidden="true">
-                    {Array.from({ length: ROOM_CAPACITY }, (_, i) => (
-                      <span
-                        key={i}
-                        className={i < room.members.length ? "occupied" : ""}
-                      >
-                        {i < room.members.length ? "●" : "○"}
-                      </span>
-                    ))}
-                  </div>
-                  <span>
-                    {room.members.length}/{ROOM_CAPACITY} seats{" "}
-                    <span
-                      className={
-                        online ? "connection-dot" : "connection-dot offline"
-                      }
-                    />{" "}
-                    {presence} online
-                  </span>
+                  <details className="room-people">
+                    <summary>
+                      {room.members.length}/{ROOM_CAPACITY} people · {presence}{" "}
+                      online
+                    </summary>
+                    <ul>
+                      {session.people.map((person) => (
+                        <li key={person.id}>
+                          <span>
+                            {person.name}
+                            {person.self ? " (you)" : ""}
+                            {person.host ? " · Host" : ""}
+                          </span>
+                          <small>{person.online ? "Online" : "Away"}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 </div>
               ) : null}
             </div>
@@ -414,6 +450,7 @@ function App() {
                 <span>YOUTUBE</span>
               </div>
               <Player
+                key={room.id}
                 state={state}
                 onAction={dispatch}
                 notify={setNotice}
@@ -497,12 +534,14 @@ function App() {
                 />
               </div>
               {tab === "chat" ? (
-                <Chat
-                  messages={state.messages}
-                  name={name}
-                  dispatch={dispatch}
-                  disabled={disabled}
-                />
+                <Suspense fallback={<p role="status">Loading conversation…</p>}>
+                  <Chat
+                    messages={state.messages}
+                    name={name}
+                    dispatch={dispatch}
+                    disabled={disabled}
+                  />
+                </Suspense>
               ) : null}
             </aside>
           </div>

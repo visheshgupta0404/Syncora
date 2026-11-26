@@ -229,14 +229,14 @@ export default function AccountProvider({ children }) {
       document.removeEventListener("visibilitychange", update);
     };
   }, [refresh]);
-  async function login() {
+  async function login(invitation) {
     if (!db) return setError("Account sign-in is unavailable.");
     if (loginLock.current) return;
     loginLock.current = true;
     setAuthBusy(true);
     setError("");
     try {
-      const invite = parseInvite(location.href);
+      const invite = parseInvite(invitation || location.href);
       if (invite) sessionStorage.setItem("syncora:auth-invite", invite);
       const {
         data: { session },
