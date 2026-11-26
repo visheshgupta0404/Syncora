@@ -23,7 +23,7 @@ function GoogleMark() {
     </svg>
   );
 }
-export default function AccountPanel() {
+export default function AccountPanel({ compact = false }) {
   const account = useAccount();
   const headingId = useId();
   const menu = useRef(null);
@@ -48,7 +48,7 @@ export default function AccountPanel() {
   }, []);
   return (
     <section
-      className={`account-panel ${account.signedIn ? "is-signed-in" : "is-guest"}`}
+      className={`account-panel ${account.signedIn ? "is-signed-in" : "is-guest"}${compact ? " account-compact" : ""}`}
       aria-labelledby={headingId}
     >
       {account.signedIn ? (
@@ -73,9 +73,49 @@ export default function AccountPanel() {
               }}
             >
               <summary>
-                Manage <span aria-hidden="true">⌄</span>
+                {compact
+                  ? account.error
+                    ? "Account · !"
+                    : "Account"
+                  : "Manage"}{" "}
+                <span aria-hidden="true">⌄</span>
               </summary>
               <div className="account-menu-content">
+                {compact && (
+                  <div className="account-menu-identity">
+                    <strong>{displayName}</strong>
+                    <span>{account.user.email}</span>
+                  </div>
+                )}
+                {compact && account.error && (
+                  <p role="alert">{account.error}</p>
+                )}
+                {compact && message && <p role="status">{message}</p>}
+                {compact && account.transferPending && (
+                  <button onClick={() => account.completeTransfer()}>
+                    Retry room import
+                  </button>
+                )}
+
+                {compact && (
+                  <>
+                    <p className="account-menu-sync" role="status">
+                      {account.syncing
+                        ? "Syncing your library…"
+                        : account.error
+                          ? "Sync needs attention"
+                          : "Library saved to your account"}
+                    </p>
+                    <a
+                      className="account-privacy"
+                      href="/privacy.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Privacy ↗
+                    </a>
+                  </>
+                )}
                 <span className="account-menu-caption">YOUR LIBRARY</span>
                 <button
                   disabled={pending || account.syncing}
@@ -167,12 +207,12 @@ export default function AccountPanel() {
           Privacy <span aria-hidden="true">↗</span>
         </a>
       </div>
-      {account.error && (
+      {!compact && account.error && (
         <p className="account-error" role="alert">
           {account.error}
         </p>
       )}
-      {account.transferPending && (
+      {!compact && account.transferPending && (
         <button
           className="account-retry"
           onClick={() => account.completeTransfer()}
@@ -180,7 +220,7 @@ export default function AccountPanel() {
           Retry guest-room import
         </button>
       )}
-      {message && (
+      {!compact && message && (
         <p className="account-feedback" role="status">
           {message}
         </p>

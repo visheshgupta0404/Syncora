@@ -15,7 +15,6 @@ import Queue from "./components/Queue";
 import AddVideos from "./components/AddVideos";
 import Chat from "./components/Chat";
 import Install from "./components/Install";
-import MemoryScene from "./components/MemoryScene";
 import QuickReactions from "./components/QuickReactions";
 import RecentRooms from "./components/RecentRooms";
 import HostControls from "./components/HostControls";
@@ -167,7 +166,10 @@ function App() {
           </span>
         </a>
         <span className="badge">✦ A little closer, wherever you are</span>
-        <Install notify={setNotice} />
+        <div className="header-actions">
+          <Install notify={setNotice} />
+          {room && <AccountPanel compact />}
+        </div>
       </header>
       {!room ? (
         <main className="landing" id="main-content" tabIndex={-1}>
@@ -183,7 +185,6 @@ function App() {
               <br />
               Share the music, the conversation, and the quiet in between.
             </p>
-            <MemoryScene />
             <div className="features">
               <span>↔ Shared controls</span>
               <span>♫ Shared playlist</span>
@@ -345,35 +346,53 @@ function App() {
             </div>
           </div>
           {!demo && (
-            <div className="room-personal-settings">
-              <label>
-                Your room nickname
-                <input
-                  key={room.id}
-                  maxLength={40}
-                  defaultValue={
-                    (account.signedIn
-                      ? account.rooms
-                      : session.recentRooms
-                    ).find((item) => item.id === room.id)?.name || "My room"
-                  }
-                  onBlur={(event) =>
-                    account.signedIn
-                      ? account.mutate("name_room", {
-                          id: room.id,
-                          name: event.target.value.trim() || "My room",
-                        })
-                      : session.rename(room.id, event.target.value)
-                  }
+            <details className="room-settings">
+              <summary>Room settings</summary>
+              <div className="room-personal-settings">
+                <label>
+                  Your room nickname
+                  <input
+                    key={room.id}
+                    maxLength={40}
+                    defaultValue={
+                      (account.signedIn
+                        ? account.rooms
+                        : session.recentRooms
+                      ).find((item) => item.id === room.id)?.name || "My room"
+                    }
+                    onBlur={(event) =>
+                      account.signedIn
+                        ? account.mutate("name_room", {
+                            id: room.id,
+                            name: event.target.value.trim() || "My room",
+                          })
+                        : session.rename(room.id, event.target.value)
+                    }
+                  />
+                </label>
+                <HostControls
+                  room={room}
+                  isHost={isHost}
+                  dispatch={dispatch}
+                  disabled={disabled}
                 />
-              </label>
-              <HostControls
-                room={room}
-                isHost={isHost}
-                dispatch={dispatch}
-                disabled={disabled}
-              />
-            </div>
+                <div className="listening-as">
+                  <label>
+                    Listening as
+                    <input
+                      maxLength={30}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </label>
+                  {!demo ? (
+                    <small>
+                      Room expires {new Date(room.expires_at).toLocaleString()}
+                    </small>
+                  ) : null}
+                </div>
+              </div>
+            </details>
           )}
           {!online && !demo ? (
             <div className="note" role="status">
@@ -407,33 +426,7 @@ function App() {
                 dispatch={dispatch}
                 disabled={disabled}
               />
-              <h2>
-                {state.current?.title || "Your next favorite moment awaits"}
-              </h2>
-              <p>
-                {state.current
-                  ? "Everyone in the room can control playback."
-                  : "Add a YouTube video, then start the queue."}
-              </p>
-              <div className="note">
-                On iPhone, tap the YouTube player to enable sound. Keep Syncora
-                open for shared playback and use Resync to catch up when needed.
-              </div>
-              <div className="listening-as">
-                <label>
-                  Listening as
-                  <input
-                    maxLength={30}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </label>
-                {!demo ? (
-                  <small>
-                    Room expires {new Date(room.expires_at).toLocaleString()}
-                  </small>
-                ) : null}
-              </div>
+              <h2>{state.current?.title || "Add a video to get started"}</h2>
             </section>
             <aside
               className="panel room-sidebar"
@@ -608,6 +601,7 @@ function App() {
           Playing a video shares playback data with YouTube.
         </p>
         <p>
+          Shared controls use a 1.5-second sync window, including video changes.
           Each iPhone may need a tap to allow playback. Keep everyone’s app
           visible. Screen lock, ads and buffering may interrupt synchronization.
           Use Resync to catch up.
@@ -627,7 +621,6 @@ function App() {
           </button>
         </div>
       ) : null}
-      {room && <AccountPanel />}
       <footer>
         <span>SYNCORA · BETTER TOGETHER</span>
         <button className="link" onClick={() => helpDialog.current.showModal()}>

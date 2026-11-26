@@ -411,9 +411,24 @@ export default function Player({
           {error}{" "}
           <button onClick={() => setAttempt((n) => n + 1)}>Retry player</button>
           {key && state.queue.some((item) => item.key !== key) && (
-            <button disabled={disabled || scheduled || asleep} onClick={() => onAction({ type: "skip", payload: { key, at: state.at } })}>Skip for room</button>
+            <button
+              disabled={disabled || scheduled || asleep}
+              onClick={() =>
+                onAction({ type: "skip", payload: { key, at: state.at } })
+              }
+            >
+              Skip for room
+            </button>
           )}
-          {state.current && <a href={`https://www.youtube.com/watch?v=${state.current.id}`} target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>}
+          {state.current && (
+            <a
+              href={`https://www.youtube.com/watch?v=${state.current.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open on YouTube ↗
+            </a>
+          )}
         </div>
       ) : null}
       {blocked ? (
@@ -515,7 +530,10 @@ export default function Player({
           {resyncing ? "Resyncing…" : "Resync ↔"}
         </button>
         <details className="more-controls">
-          <summary>More controls</summary>
+          <summary>
+            More controls
+            {asleep ? " · Paused by timer" : sleep ? " · Timer on" : ""}
+          </summary>
           <div className="more-controls-list">
             <button
               disabled={!key || !ready || disabled || scheduled || asleep}
@@ -544,79 +562,79 @@ export default function Player({
             </button>
             <button onClick={fullScreen}>⛶ Full screen</button>
           </div>
+          <div className="sleep-timer">
+            <label htmlFor="sleep-timer">☾ Sleep timer</label>
+            <select
+              id="sleep-timer"
+              value={
+                sleep
+                  ? sleep.mode === "end"
+                    ? "end"
+                    : String(sleep.minutes)
+                  : "off"
+              }
+              disabled={!key || asleep}
+              onChange={(event) => {
+                const value = event.target.value;
+                const timer =
+                  value === "off"
+                    ? null
+                    : value === "end"
+                      ? { mode: "end", key }
+                      : {
+                          mode: "time",
+                          minutes: Number(value),
+                          until: Date.now() + Number(value) * 60000,
+                        };
+                sleepTimer.current = timer;
+                setSleep(timer);
+                setSleepNow(Date.now());
+              }}
+            >
+              <option value="off">Off</option>
+              {[15, 30, 45, 60, 90].map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {minutes} minutes
+                </option>
+              ))}
+              <option value="end">End of this video</option>
+            </select>
+            {sleep && (
+              <span role="status">
+                {sleep.mode === "end"
+                  ? "Pauses when this video ends or changes"
+                  : `${formatTime(Math.ceil(Math.max(0, sleep.until - sleepNow) / 1000))} remaining`}
+              </span>
+            )}
+            {asleep && (
+              <button
+                disabled={!ready || !key}
+                onClick={() => {
+                  sleeping.current = false;
+                  setAsleep(false);
+                  suppress();
+                  const position = targetPosition(state, Date.now() + offset);
+                  if (loaded.current !== key) {
+                    loaded.current = key;
+                    player.current?.cueVideoById({
+                      videoId: state.current.id,
+                      startSeconds: position,
+                    });
+                  } else player.current?.seekTo(position, true);
+                  if (state.playing) player.current?.playVideo();
+                  else player.current?.pauseVideo();
+                }}
+              >
+                Resume this device
+              </button>
+            )}
+            <small>
+              {asleep
+                ? "Sleep timer finished. This device is paused."
+                : "Only affects this device. Others keep listening. Leaving or reloading clears the timer."}
+            </small>
+          </div>
         </details>
-      </div>
-      <div className="sleep-timer">
-        <label htmlFor="sleep-timer">☾ Sleep timer</label>
-        <select
-          id="sleep-timer"
-          value={
-            sleep
-              ? sleep.mode === "end"
-                ? "end"
-                : String(sleep.minutes)
-              : "off"
-          }
-          disabled={!key || asleep}
-          onChange={(event) => {
-            const value = event.target.value;
-            const timer =
-              value === "off"
-                ? null
-                : value === "end"
-                  ? { mode: "end", key }
-                  : {
-                      mode: "time",
-                      minutes: Number(value),
-                      until: Date.now() + Number(value) * 60000,
-                    };
-            sleepTimer.current = timer;
-            setSleep(timer);
-            setSleepNow(Date.now());
-          }}
-        >
-          <option value="off">Off</option>
-          {[15, 30, 45, 60, 90].map((minutes) => (
-            <option key={minutes} value={minutes}>
-              {minutes} minutes
-            </option>
-          ))}
-          <option value="end">End of this video</option>
-        </select>
-        {sleep && (
-          <span role="status">
-            {sleep.mode === "end"
-              ? "Pauses when this video ends or changes"
-              : `${formatTime(Math.ceil(Math.max(0, sleep.until - sleepNow) / 1000))} remaining`}
-          </span>
-        )}
-        {asleep && (
-          <button
-            disabled={!ready || !key}
-            onClick={() => {
-              sleeping.current = false;
-              setAsleep(false);
-              suppress();
-              const position = targetPosition(state, Date.now() + offset);
-              if (loaded.current !== key) {
-                loaded.current = key;
-                player.current?.cueVideoById({
-                  videoId: state.current.id,
-                  startSeconds: position,
-                });
-              } else player.current?.seekTo(position, true);
-              if (state.playing) player.current?.playVideo();
-              else player.current?.pauseVideo();
-            }}
-          >
-            Resume this device
-          </button>
-        )}
-        <small>
-          {asleep
-            ? "Sleep timer finished. This device is paused."
-            : "Only affects this device. Others keep listening. Leaving or reloading clears the timer."}
-        </small>
       </div>
       {resyncing ? (
         <p className="recovery-status" role="status">
@@ -626,10 +644,6 @@ export default function Player({
             : "Checking local playback…"}
         </p>
       ) : null}
-      <small className="muted">
-        Shared controls use a 1.5-second sync window, including video changes.
-        Buffering may still cause drift.
-      </small>
     </>
   );
 }

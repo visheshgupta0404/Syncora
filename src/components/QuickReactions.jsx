@@ -69,7 +69,6 @@ export default function QuickReactions({
         role="group"
         aria-label="React with your room"
       >
-        <span>Feel this moment</span>
         {quickReactions.map((emoji) => (
           <button
             type="button"
@@ -82,9 +81,6 @@ export default function QuickReactions({
           </button>
         ))}
       </div>
-      <small className="muted">
-        Shared with the room · also appears in Conversation
-      </small>
     </div>
   );
 }
