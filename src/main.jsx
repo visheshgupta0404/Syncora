@@ -27,18 +27,38 @@ import { connectionFeedback } from "./lib/roomFeedback";
 import "./style.css";
 
 class ErrorBoundary extends Component {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
+  state = { failed: false, reference: "" };
+  static getDerivedStateFromError(error) {
+    const text = `${error?.name}:${error?.message}`;
+    let hash = 0;
+    for (const character of text)
+      hash = (hash * 31 + character.charCodeAt(0)) | 0;
+    return {
+      failed: true,
+      reference: `ROOM-${(hash >>> 0).toString(16).toUpperCase()}`,
+    };
   }
   render() {
     return this.state.failed ? (
       <main className="shell landing">
         <h1>Let’s reconnect.</h1>
         <p>
-          Syncora could not display this room. Reload to recover your session.
+          Syncora could not display this room. Try reloading, or return to the
+          lobby and open another room.
         </p>
         <button onClick={() => location.reload()}>Reload Syncora</button>
+        <button
+          onClick={() => {
+            save("room", null);
+            history.replaceState(null, "", location.pathname);
+            location.reload();
+          }}
+        >
+          Back to lobby
+        </button>
+        <p>
+          <small>Error reference {this.state.reference}</small>
+        </p>
       </main>
     ) : (
       this.props.children

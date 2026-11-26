@@ -3,6 +3,7 @@ import { db, measureClock, readRoom, rpc, signIn } from "../lib/backend";
 import { initialState, reduce } from "../lib/model";
 import { readSaved, save } from "../lib/storage";
 import { cleanRooms, rememberRoom } from "../lib/library";
+import { normalizeRoom, normalizeRoomState } from "../lib/roomState";
 
 export function useRoom(notify, account) {
   const [recentRooms, setRecentRooms] = useState(() =>
@@ -61,8 +62,9 @@ export function useRoom(notify, account) {
     )
       return;
     if (ref.current && r.version < ref.current.version) return;
-    ref.current = r;
-    setRoom(r);
+    const next = normalizeRoom(r);
+    ref.current = next;
+    setRoom(next);
   };
   const reset = () => {
     epoch.current++;
@@ -102,10 +104,7 @@ export function useRoom(notify, account) {
   function demo() {
     const generation = ++epoch.current;
     const saved = readSaved("demo");
-    const state =
-      saved && Array.isArray(saved.queue) && Array.isArray(saved.messages)
-        ? saved
-        : initialState();
+    const state = normalizeRoomState(saved || initialState());
     // Pause restored demo playback until the listener chooses Play.
     state.playing = false;
     ref.current = null;
@@ -217,7 +216,14 @@ export function useRoom(notify, account) {
           filter: `id=eq.${id}`,
         },
         (e) => {
-          if (active) accept(e.new, generation);
+          if (active) {
+            try {
+              accept(e.new, generation);
+            } catch {
+              setStatus("Reconnecting…");
+              refresh();
+            }
+          }
         },
       )
       .on("presence", { event: "sync" }, () => {
