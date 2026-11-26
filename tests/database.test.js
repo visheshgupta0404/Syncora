@@ -10,6 +10,7 @@ async function identity(user = users[0], role = "authenticated") {
   await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [
     user || "",
   ]);
+  await guestFlag(false);
   await pg.exec(`set role ${role}`);
 }
 async function secure(args) {
@@ -56,6 +57,12 @@ before(async () => {
   );
   await pg.exec(schema);
   await pg.exec(schema); // rerunnable upgrade
+  const signInMigration = await readFile(
+    new URL("../supabase/migrations/20261126_require_sign_in.sql", import.meta.url),
+    "utf8",
+  );
+  await pg.exec(signInMigration);
+  await pg.exec(signInMigration);
 });
 after(async () => {
   await pg?.close();
@@ -103,7 +110,7 @@ test("six-member room, seventh-user rejection, outsider RLS and blocked writes",
   await identity(null, "anon");
   await assert.rejects(open(), /permission denied/);
   await identity(null);
-  await assert.rejects(open(), /Sign in first/);
+  await assert.rejects(open(), /Sign in with Google/);
 });
 test("playback commands and automatic transitions receive shared future deadlines", async () => {
   let r = await open();
@@ -722,9 +729,10 @@ test("account libraries are isolated, validated and cannot be read or changed by
 });
 test("one-time guest transfer preserves hosting, rejects theft and prevents replay by another account", async () => {
   await identity(users[0]);
-  await guestFlag(true);
+  // Existing guest memberships must still transfer after account access becomes required.
   let room = await open();
   await action(room, "add", track(1));
+  await guestFlag(true);
   const token = "ab".repeat(32);
   await pg.query("select public.prepare_guest_transfer($1)", [token]);
   await assert.rejects(
@@ -794,8 +802,8 @@ test("cloud playlist limits reject oversized libraries without overwriting saved
 });
 test("guest transfer collapses a duplicate membership and rejects expired tokens", async () => {
   await identity(users[0]);
-  await guestFlag(true);
   let room = await open();
+  await guestFlag(true);
   const token = "ef".repeat(32);
   await pg.query("select public.prepare_guest_transfer($1)", [token]);
   await identity(users[1]);
@@ -816,4 +824,30 @@ test("guest transfer collapses a duplicate membership and rejects expired tokens
     pg.query("select public.claim_guest_transfer($1)", [token]),
     /expired/,
   );
+});
+
+test("sign-in requirement rejects old guest tokens for rooms, reads, presence and search", async () => {
+  const room = await open();
+  await guestFlag(true);
+  await assert.rejects(open(), /Sign in with Google/);
+  await assert.rejects(open(room.code), /Sign in with Google/);
+  await assert.rejects(action(room, "add", track(1)), /Sign in with Google/);
+  assert.equal((await pg.query("select * from rooms")).rows.length, 0);
+  assert.equal(
+    (await pg.query("select reserve_youtube_search() as result")).rows[0].result
+      .status,
+    401,
+  );
+  await pg.query("select set_config('realtime.topic',$1,false)", [
+    `room:${room.id}`,
+  ]);
+  await assert.rejects(
+    pg.query(
+      "insert into realtime.messages(topic,extension) values($1,'presence')",
+      [`room:${room.id}`],
+    ),
+    /row-level security/,
+  );
+  await guestFlag(false);
+  assert.equal((await open(room.code)).id, room.id);
 });

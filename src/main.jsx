@@ -6,7 +6,7 @@ import React, {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { captchaSiteKey, db } from "./lib/backend";
+import { db } from "./lib/backend";
 import { parseInvite, formatRoomCode, ROOM_CAPACITY } from "./lib/model";
 import { readSaved, save } from "./lib/storage";
 import { useRoom } from "./hooks/useRoom";
@@ -14,7 +14,6 @@ import Player from "./components/Player";
 import Queue from "./components/Queue";
 import AddVideos from "./components/AddVideos";
 import Chat from "./components/Chat";
-import Captcha from "./components/Captcha";
 import Install from "./components/Install";
 import MemoryScene from "./components/MemoryScene";
 import QuickReactions from "./components/QuickReactions";
@@ -78,10 +77,7 @@ function App() {
     const timer = setTimeout(() => setNoticeState(null), 3000);
     return () => clearTimeout(timer);
   }, [notice]);
-  const [code, setCode] = useState(() => parseInvite(location.href) || ""),
-    [token, setToken] = useState(""),
-    [captchaReset, setCaptchaReset] = useState(0),
-    [hasSession, setHasSession] = useState(false);
+  const [code, setCode] = useState(() => parseInvite(location.href) || "");
   const [tab, setTab] = useState("search");
   const [roomTheme, setRoomTheme] = useState("midnight");
   const openingRoom = useRef(false);
@@ -113,14 +109,6 @@ function App() {
     save("name", name);
   }, [name]);
   useEffect(() => {
-    if (!db) return;
-    db.auth.getSession().then(({ data }) => setHasSession(!!data.session));
-    const {
-      data: { subscription },
-    } = db.auth.onAuthStateChange((_event, s) => setHasSession(!!s));
-    return () => subscription.unsubscribe();
-  }, []);
-  useEffect(() => {
     releaseDialog.current?.close();
   }, [room?.id]);
   function selectPanel(next) {
@@ -130,19 +118,14 @@ function App() {
       sidebar.current?.scrollIntoView({ block: "start" });
     }
   }
-  const verificationRequired = !!captchaSiteKey && !hasSession;
   async function open(invite) {
     // Lock synchronously: React's busy render may lag a second click/submit.
     if (openingRoom.current) return;
-    if (verificationRequired && !token)
-      return setNotice("Complete the security verification before joining.");
+    if (!account.signedIn) return account.login();
     openingRoom.current = true;
-    const singleUseToken = token;
-    setToken("");
     try {
-      await session.open(invite, singleUseToken || undefined);
+      await session.open(invite);
     } finally {
-      setCaptchaReset((n) => n + 1);
       openingRoom.current = false;
     }
   }
@@ -232,91 +215,79 @@ function App() {
               <p>Start something together, or join your people.</p>
             </div>
             <AccountPanel />
-            <label>
-              Your name
-              <input
-                maxLength={30}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="What should we call you?"
-                autoComplete="nickname"
-              />
-            </label>
-            {verificationRequired ? (
-              <Captcha
-                siteKey={captchaSiteKey}
-                onToken={setToken}
-                resetKey={captchaReset}
-              />
-            ) : null}
-            <button
-              className="primary"
-              disabled={busy || (verificationRequired && !token)}
-              onClick={() => open(null)}
-            >
-              {busy ? "Connecting…" : "Create a room ↗"}
-            </button>
-            <div className="divider">or meet someone here</div>
-            <form onSubmit={join}>
-              <label>
-                Private room code or invite link
-                <input
-                  required
-                  maxLength={2048}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="A1B2C-3D4E5 or invitation link"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck="false"
+            {account.signedIn && (
+              <>
+                <label>
+                  Your name
+                  <input
+                    maxLength={30}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="What should we call you?"
+                    autoComplete="nickname"
+                  />
+                </label>
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => open(null)}
+                >
+                  {busy ? "Connecting…" : "Create a room ↗"}
+                </button>
+                <div className="divider">or meet someone here</div>
+                <form onSubmit={join}>
+                  <label>
+                    Private room code or invite link
+                    <input
+                      required
+                      maxLength={2048}
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      placeholder="A1B2C-3D4E5 or invitation link"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck="false"
+                    />
+                  </label>
+                  <button disabled={busy}>Join room →</button>
+                </form>
+                <RecentRooms
+                  rooms={account.signedIn ? account.rooms : session.recentRooms}
+                  rename={
+                    account.signedIn
+                      ? (id, name) =>
+                          account.mutate("name_room", {
+                            id,
+                            name: name.trim() || "My room",
+                          })
+                      : session.rename
+                  }
+                  forget={
+                    account.signedIn
+                      ? (id) =>
+                          account.mutate("hide_room", {
+                            id,
+                            name:
+                              account.rooms.find((room) => room.id === id)
+                                ?.name || "My room",
+                          })
+                      : session.forget
+                  }
+                  rejoin={open}
+                  disabled={busy}
+                  synced={account.signedIn}
                 />
-              </label>
-              <button disabled={busy || (verificationRequired && !token)}>
-                Join room →
-              </button>
-            </form>
-            {!account.signedIn && readSaved("room")?.code ? (
-              <button
-                className="link"
-                disabled={busy || (verificationRequired && !token)}
-                onClick={() => open(readSaved("room").code)}
-              >
-                Resume your room ↔
-              </button>
-            ) : null}
-            <button className="link" disabled={busy} onClick={session.demo}>
-              Explore the local demo
-            </button>
-            <RecentRooms
-              rooms={account.signedIn ? account.rooms : session.recentRooms}
-              rename={
-                account.signedIn
-                  ? (id, name) =>
-                      account.mutate("name_room", {
-                        id,
-                        name: name.trim() || "My room",
-                      })
-                  : session.rename
-              }
-              forget={
-                account.signedIn
-                  ? (id) =>
-                      account.mutate("hide_room", {
-                        id,
-                        name:
-                          account.rooms.find((room) => room.id === id)?.name ||
-                          "My room",
-                      })
-                  : session.forget
-              }
-              rejoin={open}
-              disabled={busy || (verificationRequired && !token)}
-              synced={account.signedIn}
-            />
+              </>
+            )}
+            {!account.signedIn && parseInvite(location.href) && (
+              <p className="note">
+                Your invitation is ready. Sign in to join the room.
+              </p>
+            )}
             <small>
               {db
                 ? `Private rooms · ${ROOM_CAPACITY} seats · expire after 7 inactive days`
-                : "Demo available · shared rooms need Supabase setup"}
+                : "Sign-in is temporarily unavailable"}
             </small>
           </section>
         </main>

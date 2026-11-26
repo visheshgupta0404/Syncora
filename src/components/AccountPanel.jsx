@@ -156,7 +156,7 @@ export default function AccountPanel() {
         <span>
           {account.signedIn
             ? "Only you can see your library"
-            : "Optional · Guest access stays available"}
+            : "Sign in to create or join a private room"}
         </span>
         <a
           className="account-privacy"

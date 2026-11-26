@@ -22,13 +22,12 @@ export async function rpc(name, args) {
     throw Error("Invalid server response. Reload and retry.");
   return secured ? data.data : data;
 }
-export async function signIn(captchaToken) {
+export async function signIn() {
   const { data, error } = await db.auth.getSession();
   if (error) throw error;
-  if (data.session) return data.session.user;
-  const result = await db.auth.signInAnonymously({ options: { captchaToken } });
-  if (result.error) throw result.error;
-  return result.data.user;
+  if (!data.session?.user || data.session.user.is_anonymous)
+    throw Error("Sign in with Google to create or join a room.");
+  return data.session.user;
 }
 export async function readRoom(id) {
   const { data, error } = await db

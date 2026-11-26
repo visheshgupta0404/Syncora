@@ -74,7 +74,7 @@ export function useRoom(notify, account) {
     save("room", null);
     history.replaceState(null, "", location.pathname);
   };
-  async function open(invite, captchaToken) {
+  async function open(invite) {
     setBusy(true);
     const generation = ++epoch.current;
     try {
@@ -84,7 +84,7 @@ export function useRoom(notify, account) {
         );
       if (!navigator.onLine)
         throw Error("You are offline. Reconnect before joining.");
-      actor.current = await signIn(captchaToken);
+      actor.current = await signIn();
       setUserId(actor.current.id);
       const r = await rpc("open_room", { invite: invite || null });
       if (generation !== epoch.current) return;
@@ -121,6 +121,7 @@ export function useRoom(notify, account) {
       const saved = readSaved("room");
       if (
         !db ||
+        !account.signedIn ||
         !saved?.id ||
         (location.hash && location.hash !== `#room=${saved.code}`)
       )
@@ -131,7 +132,7 @@ export function useRoom(notify, account) {
         const {
           data: { session },
         } = await db.auth.getSession();
-        if (!session) {
+        if (!session || session.user.is_anonymous) {
           save("room", null);
           return;
         }

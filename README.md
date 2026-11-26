@@ -30,11 +30,11 @@ Watch, listen and hang out together in a private room for **up to 6 people**.
 | **Sleep timer** — pause just your device | **Room themes** — Midnight, Cozy café or Cinema, saved on your device |
 | **Saved playlists** — keep and reuse queues on your device or account | **Recent rooms** — personal nicknames and rejoin shortcuts |
 | **Host controls** — optional host-only playback and queue edits | **Separate groups** — each room keeps its own chat and queue |
-| **Optional Google sign-in** — sync rooms and playlists across devices | **Guest recovery** — keep existing room seats and host ownership |
+| **Google sign-in** — sync rooms and playlists across devices | **Guest recovery** — keep existing room seats and host ownership |
 
 ## Your room in three steps
 
-1. **Create** — [open Syncora](https://syncoramoments.pages.dev/), enter your name and create a room.
+1. **Create** — [open Syncora](https://syncoramoments.pages.dev/), sign in with Google, enter your name and create a room.
 2. **Invite** — share the room link or send a WhatsApp invitation.
 3. **Enjoy** — search for a video, add it to the queue and press play.
 
@@ -56,11 +56,11 @@ npm ci
 npm run dev
 ```
 
-Choose **Explore the local demo** to try the interface without configuration.
+Google sign-in and Supabase configuration are required to use rooms.
 
 For shared rooms:
 
-1. Enable anonymous sign-in in Supabase and run `supabase/schema.sql` for a new database. Existing databases use the ordered SQL migrations.
+1. Configure Google sign-in in Supabase and run `supabase/schema.sql` for a new database. Existing databases use the ordered SQL migrations.
 2. Copy `.env.example` to `.env.local` and set the public Supabase URL/key. Never expose a service-role key.
 3. Deploy `main` on Cloudflare Pages using `npm run build`, output `dist`, and Node.js 24. Set the public Supabase variables in Pages too.
 4. For search, enable YouTube Data API v3 and save an API-restricted `YOUTUBE_API_KEY` as a server-only Pages secret.

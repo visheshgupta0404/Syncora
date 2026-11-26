@@ -227,7 +227,7 @@ create or replace function public.secure_room_request(operation text, invite tex
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare result public.rooms; n integer;
 begin
- if auth.uid() is null then return jsonb_build_object('error','Sign in first'); end if;
+ if auth.uid() is null or auth.jwt()->>'is_anonymous' is distinct from 'false' then return jsonb_build_object('error','Sign in with Google to use rooms'); end if;
  if operation not in ('open','action') or operation is null then return jsonb_build_object('error','Invalid operation'); end if;
  if not consume_syncora_budget('request:' || operation, case when operation='open' then 10 else 120 end,60)
  then return jsonb_build_object('error','Too many requests. Wait one minute and retry.'); end if;
@@ -272,7 +272,7 @@ create or replace function public.reserve_youtube_search()
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare room uuid; n integer;
 begin
- if auth.uid() is null then return jsonb_build_object('status',401); end if;
+ if auth.uid() is null or auth.jwt()->>'is_anonymous' is distinct from 'false' then return jsonb_build_object('status',401); end if;
  if not consume_syncora_budget('search:minute',6,60) or not consume_syncora_budget('search:day',30,86400)
  then return jsonb_build_object('status',429); end if;
  select id into room from rooms where auth.uid()=any(members) and expires_at>now() order by id limit 1;
@@ -370,4 +370,8 @@ begin
 end $$;
 revoke all on function public.prepare_guest_transfer(text),public.claim_guest_transfer(text),public.account_library(text,jsonb) from public,anon;
 grant execute on function public.prepare_guest_transfer(text),public.claim_guest_transfer(text),public.account_library(text,jsonb) to authenticated;
+-- Enforce account access even for previously issued guest sessions.
+drop policy if exists account_room_access on public.rooms;
+create policy account_room_access on public.rooms as restrictive for select to authenticated
+using (auth.jwt()->>'is_anonymous' = 'false');
 commit;
