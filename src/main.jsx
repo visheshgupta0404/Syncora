@@ -17,7 +17,6 @@ import Chat from "./components/Chat";
 import Install from "./components/Install";
 import MemoryScene from "./components/MemoryScene";
 import QuickReactions from "./components/QuickReactions";
-import RoomTheme from "./components/RoomTheme";
 import RecentRooms from "./components/RecentRooms";
 import HostControls from "./components/HostControls";
 import AccountProvider, { useAccount } from "./components/AccountProvider";
@@ -79,7 +78,6 @@ function App() {
   }, [notice]);
   const [code, setCode] = useState(() => parseInvite(location.href) || "");
   const [tab, setTab] = useState("search");
-  const [roomTheme, setRoomTheme] = useState("midnight");
   const openingRoom = useRef(false);
   const inviteDialog = useRef(null),
     helpDialog = useRef(null),
@@ -151,23 +149,7 @@ function App() {
       ? `${location.origin}${location.pathname}#room=${room.code}`
       : "";
   return (
-    <div
-      className="shell"
-      data-room-theme={room ? roomTheme : "midnight"}
-      data-room-active={Boolean(room)}
-    >
-      {room && (
-        <div className="room-ambience" aria-hidden="true">
-          <picture key={roomTheme}>
-            <source
-              media="(max-width: 600px)"
-              srcSet={`/themes/${roomTheme}-mobile.webp`}
-            />
-            <img src={`/themes/${roomTheme}.webp`} alt="" />
-          </picture>
-          <div className="ambience-light" />
-        </div>
-      )}
+    <div className="shell" data-room-active={Boolean(room)}>
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
@@ -344,11 +326,6 @@ function App() {
               ) : null}
             </div>
             <div className="room-actions">
-              <RoomTheme
-                key={room.id}
-                roomId={room.id}
-                onChange={setRoomTheme}
-              />
               {!demo ? (
                 <button onClick={() => inviteDialog.current.showModal()}>
                   Invite people ↗

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { freshReactions, validRoomTheme } from "../src/lib/roomExtras.js";
+import { freshReactions } from "../src/lib/roomExtras.js";
 
 test("quick reactions ignore replayed, stale, malformed and non-reaction messages", () => {
   const messages = [
@@ -23,11 +23,4 @@ test("quick reactions ignore replayed, stale, malformed and non-reaction message
     ).length,
     6,
   );
-});
-
-test("room theme preference only accepts supported palettes", () => {
-  assert.equal(validRoomTheme("cafe"), "cafe");
-  assert.equal(validRoomTheme("cinema"), "cinema");
-  for (const value of [null, "", "invalid", "url(evil)"])
-    assert.equal(validRoomTheme(value), "midnight");
 });
