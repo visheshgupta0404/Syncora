@@ -15,6 +15,7 @@ import Queue from "./components/Queue";
 import AddVideos from "./components/AddVideos";
 import Chat from "./components/Chat";
 import Install from "./components/Install";
+import MemoryScene from "./components/MemoryScene";
 import QuickReactions from "./components/QuickReactions";
 import RecentRooms from "./components/RecentRooms";
 import HostControls from "./components/HostControls";
@@ -185,6 +186,7 @@ function App() {
               <br />
               Share the music, the conversation, and the quiet in between.
             </p>
+            <MemoryScene />
             <div className="features">
               <span>↔ Shared controls</span>
               <span>♫ Shared playlist</span>
