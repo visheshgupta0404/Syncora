@@ -20,6 +20,16 @@ Watch, listen and hang out together in a private room for **up to 6 people**.
 
 ---
 
+## ✦ How it's built
+
+A solo full-stack project: **React 19 · Vite · Supabase (Postgres, Auth, Realtime) · Cloudflare Pages Functions · PWA**
+
+- **Playback sync.** Each device compares its YouTube player position with the shared room state. It tells a deliberate seek apart from normal drift, and corrects itself when it is more than a second out of sync.
+- **Realtime rooms.** Supabase Realtime streams database changes for playback, queue and chat, and presence shows who is in the room.
+- **Secure by design.** Row-level security policies protect every table. The YouTube search key stays server-side in a Cloudflare function, with per-guest and daily request limits. Sign-up is protected by Cloudflare Turnstile.
+- **Installable app.** Works as a PWA on Android and iPhone.
+- **Tested.** 60 automated tests (including database permission tests on an in-memory Postgres), run by CI on every push.
+
 ## ✦ Made for shared moments
 
 | Watch together | Make it your room |
