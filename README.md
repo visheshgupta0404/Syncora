@@ -16,6 +16,8 @@ Watch, listen and hang out together in a private room for **up to 6 people**.
 
 </div>
 
+![Syncora home page in dark theme](.github/screenshots/home-dark.jpg)
+
 ---
 
 ## ✦ Made for shared moments
